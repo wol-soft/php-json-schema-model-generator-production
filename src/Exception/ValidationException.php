@@ -12,6 +12,8 @@ abstract class ValidationException extends JSONModelValidationException
     private string $instancePointerSegment;
     private string $nestedInstancePointerSegment;
     private ?ValidationException $instancePointerParent = null;
+    private bool $withinNestedObject = false;
+    private string $nestedObjectPositionSegment = '';
 
     /**
      * @param int $code
@@ -88,6 +90,28 @@ abstract class ValidationException extends JSONModelValidationException
     }
 
     /**
+     * Mark this exception as raised inside an object which the value of a collection element (an
+     * array or tuple item, an additional, pattern or unevaluated property value) was instantiated
+     * as. The generated code passes the errors of such an object on to the collection's exception
+     * without a NestedObjectException in between, so the position the collection assigns via
+     * setInstancePointerParent() locates the object, not this exception: it is inserted in front of
+     * this exception's own segment instead of replacing it (/members/1/age, not /members/1). An
+     * exception which is also marked with withPlaceholderPropertyName() is located at the position.
+     * Wrapping the errors in a NestedObjectException instead was rejected: it adds a level to the
+     * collection's message and to the exceptions it lists.
+     *
+     * Call before the exception is linked to its wrapper, i.e. where it leaves the nested object.
+     * Wrappers which link without a position (a nested object property, a composition, a schema
+     * dependency) resolve a marked exception like an unmarked one.
+     */
+    public function withinNestedObject(): static
+    {
+        $this->withinNestedObject = true;
+
+        return $this;
+    }
+
+    /**
      * Link this exception's instance pointer to continue from an enclosing exception's, as
      * exceptions bubble up from the point of failure to the root. Called by wrapping exceptions
      * (InvalidItemException, InvalidTupleException, InvalidAdditionalPropertiesException,
@@ -100,14 +124,17 @@ abstract class ValidationException extends JSONModelValidationException
      * than this value's real position — it replaces the auto-seeded segment with the caller's
      * actual position (an array index, the real property key). Omit it when this exception's own
      * propertyName is already a real, distinct name (the properties of a nested object keep their
-     * own name and only need the parent link). The exceptions of composition branches are linked
-     * via linkBranchExceptions().
+     * own name and only need the parent link). For an exception marked with withinNestedObject()
+     * the position is inserted in front of its own segment instead. The exceptions of composition
+     * branches are linked via linkBranchExceptions().
      */
     public function setInstancePointerParent(ValidationException $parent, int|string|null $segment = null): void
     {
         $this->instancePointerParent = $parent;
 
-        if ($segment !== null) {
+        if ($segment !== null && $this->withinNestedObject) {
+            $this->nestedObjectPositionSegment = '/' . self::escapeInstancePointerSegment((string) $segment);
+        } elseif ($segment !== null) {
             $this->instancePointerSegment = '/' . self::escapeInstancePointerSegment((string) $segment);
             $this->nestedInstancePointerSegment = $this->instancePointerSegment;
         }
@@ -179,7 +206,9 @@ abstract class ValidationException extends JSONModelValidationException
 
     private function getEnclosingInstancePointer(): string
     {
-        return $this->instancePointerParent?->getNestedInstancePointerBase() ?? '';
+        $parentPointer = $this->instancePointerParent?->getNestedInstancePointerBase() ?? '';
+
+        return $parentPointer . $this->nestedObjectPositionSegment;
     }
 
     private function getNestedInstancePointerBase(): string
