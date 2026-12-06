@@ -11,9 +11,7 @@ class InvalidItemException extends ValidationException
 {
     /**
      * @param $providedValue
-     * @param ValidationException[][] $invalidItems Indexed by the 0-based index of the item in the array. In
-     *                                              contrast to InvalidTupleException the keys are used as is for
-     *                                              the instance pointer
+     * @param ValidationException[][] $invalidItems Indexed by the 0-based index of the item in the array
      */
     public function __construct(
         $providedValue,

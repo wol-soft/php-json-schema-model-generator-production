@@ -37,20 +37,16 @@ class InstancePointerTest extends TestCase
         $this->assertSame('/tags/1', $itemException->getInstancePointer()->pointer);
     }
 
-    /**
-     * InvalidTupleException is keyed by the 1-based tuple position (the first element is "#1" in
-     * the message) while the instance pointer addresses the 0-based array index.
-     */
-    public function testTupleItemExceptionIsPrefixedWithArrayNameAndZeroBasedIndex(): void
+    public function testTupleItemExceptionIsPrefixedWithArrayNameAndIndex(): void
     {
         $tupleException = new InvalidTypeException(1, 'point', '/properties/point/items/0/type', 'string');
 
-        new InvalidTupleException(['x' => 1], 'point', '/properties/point/items', [1 => [$tupleException]]);
+        new InvalidTupleException([1], 'point', '/properties/point/items', [0 => [$tupleException]]);
 
         $this->assertSame('/point/0', $tupleException->getInstancePointer()->pointer);
     }
 
-    public function testEveryTuplePositionMapsToThePrecedingZeroBasedIndex(): void
+    public function testEveryTupleKeyIsUsedAsTheIndexOfThePointer(): void
     {
         $firstException = new InvalidTypeException(1, 'point', '/properties/point/items/0/type', 'string');
         $secondException = new InvalidTypeException('b', 'point', '/properties/point/items/1/type', 'int');
@@ -60,7 +56,7 @@ class InstancePointerTest extends TestCase
             [1, 'b', 3],
             'point',
             '/properties/point/items',
-            [1 => [$firstException], 2 => [$secondException], 3 => [$thirdException]],
+            [0 => [$firstException], 1 => [$secondException], 2 => [$thirdException]],
         );
 
         $this->assertSame('/point/0', $firstException->getInstancePointer()->pointer);
@@ -80,21 +76,21 @@ class InstancePointerTest extends TestCase
             ['a', 'x'],
             'pair',
             '/properties/pair/items/0/items',
-            [2 => [$leafException]],
+            [1 => [$leafException]],
         );
 
         new InvalidTupleException(
             [['a', 'x'], 'b'],
             'pair',
             '/properties/pair/items',
-            [1 => [$innerTupleException]],
+            [0 => [$innerTupleException]],
         );
 
         $this->assertSame('/pair/0', $innerTupleException->getInstancePointer()->pointer);
         $this->assertSame('/pair/0/1', $leafException->getInstancePointer()->pointer);
     }
 
-    public function testTupleInsideArrayItemComposesItemIndexAndZeroBasedTupleIndex(): void
+    public function testTupleInsideArrayItemComposesItemIndexAndTupleIndex(): void
     {
         $leafException = new InvalidTypeException('x', 'matrix', '/properties/matrix/items/items/1/type', 'int');
 
@@ -102,7 +98,7 @@ class InstancePointerTest extends TestCase
             ['a', 'x'],
             'matrix',
             '/properties/matrix/items/items',
-            [2 => [$leafException]],
+            [1 => [$leafException]],
         );
 
         new InvalidItemException(
@@ -116,7 +112,7 @@ class InstancePointerTest extends TestCase
         $this->assertSame('/matrix/1/1', $leafException->getInstancePointer()->pointer);
     }
 
-    public function testArrayInsideTupleComposesZeroBasedTupleIndexAndItemIndex(): void
+    public function testArrayInsideTupleComposesTupleIndexAndItemIndex(): void
     {
         $leafException = new InvalidTypeException('x', 'entry', '/properties/entry/items/1/items/type', 'int');
 
@@ -131,7 +127,7 @@ class InstancePointerTest extends TestCase
             ['a', [1, 'x']],
             'entry',
             '/properties/entry/items',
-            [2 => [$itemException]],
+            [1 => [$itemException]],
         );
 
         $this->assertSame('/entry/1', $itemException->getInstancePointer()->pointer);
@@ -175,11 +171,10 @@ class InstancePointerTest extends TestCase
     }
 
     /**
-     * Regression test for the exact scenario from issue #131: a composition applied directly to
-     * an array item must not introduce a spurious extra path segment from its own (borrowed)
-     * propertyName — the composition is transparent, contributing no segment of its own; its
-     * branch errors' pointers are resolved through the array item's position once the composition
-     * exception itself is linked to the array wrapper.
+     * A composition applied directly to an array item must not introduce a spurious extra path
+     * segment from its own (borrowed) propertyName — the composition is transparent, contributing
+     * no segment of its own; its branch errors' pointers are resolved through the array item's
+     * position once the composition exception itself is linked to the array wrapper.
      */
     public function testCompositionNestedInsideArrayItemResolvesToArrayIndexPlusBranchProperty(): void
     {

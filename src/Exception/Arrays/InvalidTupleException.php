@@ -11,8 +11,8 @@ class InvalidTupleException extends ValidationException
 {
     /**
      * @param $providedValue
-     * @param ValidationException[][] $invalidTuples Indexed by the 1-based position of the tuple element in
-     *                                               the array (the first element has the key 1)
+     * @param ValidationException[][] $invalidTuples Indexed by the 0-based index of the tuple element in the
+     *                                               array, like the items of InvalidItemException
      */
     public function __construct(
         $providedValue,
@@ -20,12 +20,9 @@ class InvalidTupleException extends ValidationException
         string $jsonPointer,
         protected array $invalidTuples
     ) {
-        foreach ($this->invalidTuples as $tuplePosition => $exceptions) {
+        foreach ($this->invalidTuples as $tupleIndex => $exceptions) {
             foreach ($exceptions as $exception) {
-                // The keys are 1-based positions (also used for the "#<position>" label of the message) whereas an
-                // instance pointer addresses the 0-based array index. Passing the key as is would point at the
-                // following element.
-                $exception->setInstancePointerParent($this, $tuplePosition - 1);
+                $exception->setInstancePointerParent($this, $tupleIndex);
             }
         }
 
@@ -33,7 +30,7 @@ class InvalidTupleException extends ValidationException
     }
 
     /**
-     * @return ValidationException[][] Indexed by the 1-based position of the tuple element in the array
+     * @return ValidationException[][] Indexed by the 0-based index of the tuple element in the array
      */
     public function getInvalidTuples(): array
     {
@@ -43,8 +40,8 @@ class InvalidTupleException extends ValidationException
     protected function getErrorMessage(string $propertyName): string
     {
         $output = "Invalid tuple item in array '$propertyName':";
-        foreach ($this->invalidTuples as $tuplePosition => $exceptions) {
-            $output .= "\n  - invalid tuple #$tuplePosition\n    * " . MessageFormatter::bulletList($exceptions);
+        foreach ($this->invalidTuples as $tupleIndex => $exceptions) {
+            $output .= "\n  - invalid tuple #$tupleIndex\n    * " . MessageFormatter::bulletList($exceptions);
         }
 
         return $output;

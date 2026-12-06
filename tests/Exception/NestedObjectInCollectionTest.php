@@ -52,7 +52,7 @@ class NestedObjectInCollectionTest extends TestCase
                     ['x', ['age' => -1]],
                     'pair',
                     '/properties/pair/items',
-                    [2 => [$error]],
+                    [1 => [$error]],
                 ),
                 '/pair/1',
             ],
