@@ -8,14 +8,11 @@ use PHPModelGenerator\Attributes\Internal;
 use PHPModelGenerator\Attributes\SchemaName;
 use PHPModelGenerator\Interfaces\SerializationInterface;
 use ReflectionClass;
+use ReturnTypeWillChange;
 use stdClass;
 
 /**
  * Provide methods to serialize generated models
- *
- * Trait SerializableTrait
- *
- * @package PHPModelGenerator\Traits
  */
 trait SerializableTrait
 {
@@ -63,7 +60,7 @@ trait SerializableTrait
     /**
      * Return a JSON serializable representation of the current state
      */
-    #[\ReturnTypeWillChange]
+    #[ReturnTypeWillChange]
     public function jsonSerialize(array $except = [])
     {
         return $this->_getValues(512, $except, true);
@@ -72,8 +69,7 @@ trait SerializableTrait
     /**
      * Get an array representation of the current state
      *
-     * @param array $except provide a list of properties which shouldn't be contained in the resulting JSON.
-     *                      eg. if you want to return an user model and don't want the password to be included
+     * @param array $except the names of the properties which are omitted from the array, on every level of nesting
      * @param int $depth    the maximum level of object nesting. Must be greater than 0
      *
      * @return array|false
@@ -90,10 +86,9 @@ trait SerializableTrait
     /**
      * Get a representation of the current state
      *
-     * @param array $except                provide a list of properties which shouldn't be contained in the resulting
-     *                                     JSON. eg. if you want to return an user model and don't want the password
-     *                                     to be included
-     * @param int $depth                   the maximum level of object nesting. Must be greater than 0
+     * @param array $except                the names of the properties which are skipped; handed on to the nested
+     *                                     models unchanged
+     * @param int $depth                   the remaining levels of object nesting, decremented for the nested values
      * @param bool $emptyObjectsAsStdClass If set to true, the wrapping data structure for empty objects will be an
      *                                     stdClass. Array otherwise
      *
@@ -136,8 +131,10 @@ trait SerializableTrait
         }
 
         // Additional properties are merged before tagged properties so that tagged properties take precedence.
+        // array_replace, not array_merge: PHP stores a numeric property name ("1000") as an integer key, array_merge
+        // renumbers integer keys and loses the name (and the precedence of the tagged property with the same name).
         if (property_exists($this, '_additionalProperties')) {
-            $modelData = array_merge(
+            $modelData = array_replace(
                 $this->_serializeAdditionalProperties($depth, $except, $emptyObjectsAsStdClass),
                 $modelData,
             );
