@@ -23,6 +23,19 @@ class MessageFormatterTest extends TestCase
         $this->assertSame('{"city":"NY"}', MessageFormatter::format(['city' => 'NY']));
     }
 
+    /**
+     * A float keeps its fractional part, so a message tells the float 1.0 from the int 1, also nested in an array or
+     * object: a const [1, 2] rejecting the input [1.0, 2] read "must be [1,2], got [1,2]" before.
+     */
+    public function testFormatKeepsTheFractionalPartOfAnIntegralFloat(): void
+    {
+        $this->assertSame('1.0', MessageFormatter::format(1.0));
+        $this->assertSame('1', MessageFormatter::format(1));
+        $this->assertSame('1.5', MessageFormatter::format(1.5));
+        $this->assertSame('[1.0,2]', MessageFormatter::format([1.0, 2]));
+        $this->assertSame('{"a":-0.0}', MessageFormatter::format(['a' => -0.0]));
+    }
+
     public function testFormatFallsBackToVarExportForNonEncodableValues(): void
     {
         $resource = fopen('php://memory', 'r');

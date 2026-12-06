@@ -16,10 +16,13 @@ class MessageFormatter
      * Render a value for embedding in a validation exception message. Every value handled here
      * (const/enum values, provided input) originates from decoded JSON, so JSON notation is used
      * uniformly for scalars, arrays and objects alike, rather than PHP's var_export/print_r syntax.
+     *
+     * A float keeps its fractional part (1.0, not 1), also nested in an array or object: the message has to tell the
+     * float from the int of the same value, e.g. for an integer property rejecting the float 1.0.
      */
     public static function format(mixed $value): string
     {
-        $encoded = json_encode($value);
+        $encoded = json_encode($value, JSON_PRESERVE_ZERO_FRACTION);
 
         return $encoded !== false ? $encoded : var_export($value, true);
     }
