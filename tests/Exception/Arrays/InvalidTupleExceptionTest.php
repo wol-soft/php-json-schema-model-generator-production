@@ -11,36 +11,36 @@ use PHPUnit\Framework\TestCase;
 class InvalidTupleExceptionTest extends TestCase
 {
     /**
-     * The tuple keys are 1-based positions: the first element of the array is reported as "#1"
-     * and the keys are exposed unchanged. Only the instance pointer is 0-based.
+     * The tuple keys are the 0-based indices of the elements in the array, like the keys of
+     * InvalidItemException: the first element is reported as "#0" and located at /point/0.
      */
-    public function testTuplesAreNumberedStartingAtOneInMessageAndKeys(): void
+    public function testTuplesAreNumberedByTheirArrayIndexInMessageKeysAndPointer(): void
     {
         $firstException = new InvalidTypeException(1, 'point', '/properties/point/items/0/type', 'string');
         $thirdException = new InvalidTypeException('c', 'point', '/properties/point/items/2/type', 'int');
 
-        $invalidTuples = [1 => [$firstException], 3 => [$thirdException]];
+        $invalidTuples = [0 => [$firstException], 2 => [$thirdException]];
 
         $exception = new InvalidTupleException([1, 'b', 'c'], 'point', '/properties/point/items', $invalidTuples);
 
         $this->assertSame(
             <<<'MESSAGE'
             Invalid tuple item in array 'point':
-              - invalid tuple #1
+              - invalid tuple #0
                 * Invalid type for 'point': requires 'string', got 'integer'
-              - invalid tuple #3
+              - invalid tuple #2
                 * Invalid type for 'point': requires 'int', got 'string'
             MESSAGE,
             $exception->getMessage(),
         );
         $this->assertSame($invalidTuples, $exception->getInvalidTuples());
-        $this->assertSame([1, 3], array_keys($exception->getInvalidTuples()));
+        $this->assertSame([0, 2], array_keys($exception->getInvalidTuples()));
 
         $this->assertSame('/point/0', $firstException->getInstancePointer()->pointer);
         $this->assertSame('/point/2', $thirdException->getInstancePointer()->pointer);
     }
 
-    public function testNestedTupleMessageKeepsTheOneBasedNumberingOnEveryLevel(): void
+    public function testNestedTupleMessageKeepsTheArrayIndexNumberingOnEveryLevel(): void
     {
         $leafException = new InvalidTypeException('x', 'pair', '/properties/pair/items/0/items/1/type', 'int');
 
@@ -48,22 +48,22 @@ class InvalidTupleExceptionTest extends TestCase
             ['a', 'x'],
             'pair',
             '/properties/pair/items/0/items',
-            [2 => [$leafException]],
+            [1 => [$leafException]],
         );
 
         $exception = new InvalidTupleException(
             [['a', 'x'], 'b'],
             'pair',
             '/properties/pair/items',
-            [1 => [$innerTupleException]],
+            [0 => [$innerTupleException]],
         );
 
         $this->assertSame(
             <<<'MESSAGE'
             Invalid tuple item in array 'pair':
-              - invalid tuple #1
+              - invalid tuple #0
                 * Invalid tuple item in array 'pair':
-                  - invalid tuple #2
+                  - invalid tuple #1
                     * Invalid type for 'pair': requires 'int', got 'string'
             MESSAGE,
             $exception->getMessage(),
