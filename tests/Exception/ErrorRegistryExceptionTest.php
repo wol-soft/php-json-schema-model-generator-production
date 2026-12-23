@@ -80,4 +80,34 @@ class ErrorRegistryExceptionTest extends TestCase
 
         throw $errorRegistry;
     }
+
+    public function testTheMessageHoldsEveryErrorInTheOrderTheErrorsWereAdded(): void
+    {
+        $errorRegistry = new ErrorRegistryException();
+        $this->assertSame('', $errorRegistry->getMessage());
+
+        // the message of a single error starts without a separator
+        $errorRegistry->addError(new MaximumException(10, 'first', '/properties/first', 2));
+        $this->assertSame("Value for 'first' must not be larger than 2", $errorRegistry->getMessage());
+
+        $errorRegistry->addError(new MaximumException(10, 'second', '/properties/second', 3));
+        $errorRegistry->addError(new MaximumException(10, 'third', '/properties/third', 4));
+        $this->assertSame(
+            <<<'MSG'
+            Value for 'first' must not be larger than 2
+            Value for 'second' must not be larger than 3
+            Value for 'third' must not be larger than 4
+            MSG,
+            $errorRegistry->getMessage(),
+        );
+    }
+
+    public function testTheErrorsReplaceTheMessageOfACustomRegistry(): void
+    {
+        $errorRegistry = new class ('Invalid data') extends ErrorRegistryException {
+        };
+        $errorRegistry->addError(new MaximumException(10, 'test', '/properties/test', 2));
+
+        $this->assertSame("Value for 'test' must not be larger than 2", $errorRegistry->getMessage());
+    }
 }

@@ -20,13 +20,10 @@ class ErrorRegistryException extends JSONModelValidationException implements Err
     {
         $this->errors[] = $exception;
 
-        $this->message = join(
-            "\n",
-            array_map(
-                fn(ValidationException $e): string => $e->getMessage(),
-                $this->errors
-            )
-        );
+        // appended: joining the messages of all errors again for each error grows quadratically with their number
+        $this->message = count($this->errors) > 1
+            ? "$this->message\n{$exception->getMessage()}"
+            : $exception->getMessage();
 
         return $this;
     }
