@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PHPModelGenerator\Filter;
 
+use function array_filter;
+use function array_values;
+
 /**
  * Class NotEmpty
  *

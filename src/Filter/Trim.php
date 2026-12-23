@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PHPModelGenerator\Filter;
 
+use function trim;
+
 /**
  * Class Trim
  *

@@ -6,6 +6,11 @@ namespace PHPModelGenerator\Filter;
 
 use Exception;
 
+use function constant;
+use function defined;
+use function is_float;
+use function is_int;
+
 /**
  * Class DateTime
  *
@@ -56,7 +61,6 @@ class DateTime
         }
     }
 
-    
     public static function serialize(?\DateTime $value, array $options = []): ?string
     {
         static::convertConstants($options);

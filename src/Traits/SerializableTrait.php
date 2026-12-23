@@ -11,6 +11,20 @@ use ReflectionClass;
 use ReturnTypeWillChange;
 use stdClass;
 
+use function array_diff;
+use function array_key_exists;
+use function array_keys;
+use function array_merge;
+use function array_replace;
+use function get_object_vars;
+use function in_array;
+use function is_array;
+use function is_object;
+use function json_encode;
+use function method_exists;
+use function property_exists;
+use function ucfirst;
+
 /**
  * Provide methods to serialize generated models
  */
