@@ -6,6 +6,21 @@ namespace PHPModelGenerator\Utils;
 
 use PHPModelGenerator\Interfaces\JSONModelInterface;
 
+use function abs;
+use function array_is_list;
+use function array_key_exists;
+use function array_map;
+use function count;
+use function floor;
+use function is_array;
+use function is_float;
+use function is_int;
+use function is_nan;
+use function is_string;
+use function ksort;
+use function pack;
+use function strlen;
+
 /**
  * Comparison of values decoded from JSON, as done by the `enum` and `const` keywords. The generator uses the very same
  * comparison while it generates the code (removing duplicated allowed values, checking a default against an enum) and
@@ -59,6 +74,35 @@ final class JsonValue
     }
 
     /**
+     * Whether two values of the list are the same item of an array, as decided by the `uniqueItems` keyword: the values
+     * are compared like the elements of a structure (see equals()), 1 and 1.0 are the same item.
+     *
+     * Each value is identified by a key, so the list is iterated once. Comparing every value with all previous values
+     * was rejected: the number of comparisons grows quadratically, a provided array of some thousand items blocked the
+     * process for seconds. The values are only compared with each other if one of them has no key.
+     */
+    public static function hasDuplicates(array $values): bool
+    {
+        $seenKeys = [];
+
+        foreach ($values as $value) {
+            $key = self::getItemKey($value);
+
+            if ($key === null) {
+                return self::hasEqualPair(self::normalize($values));
+            }
+
+            if (isset($seenKeys[$key])) {
+                return true;
+            }
+
+            $seenKeys[$key] = true;
+        }
+
+        return false;
+    }
+
+    /**
      * The data of a value of a model: a model (the value of an object property, also inside of an array) is replaced
      * by the data it was set up with. A comparison with the model itself, or with an array cast of it, would never
      * match the data of the schema.
@@ -93,5 +137,88 @@ final class JsonValue
         }
 
         return $left === $right;
+    }
+
+    private static function hasEqualPair(array $values): bool
+    {
+        $seenValues = [];
+
+        foreach ($values as $value) {
+            // wrapped to compare the value as an element of a structure
+            if (self::contains($seenValues, [$value])) {
+                return true;
+            }
+
+            $seenValues[] = [$value];
+        }
+
+        return false;
+    }
+
+    /**
+     * A key which two values share exactly if they are equal as elements of a structure, null if there is no such key.
+     *
+     * An integral float shares the key of the integer. From 2^53 on a float can't represent every integer, a float
+     * equals several integers which differ from each other: no key can express that. NAN and an object which is no
+     * model (the result of a filter) have no key either.
+     *
+     * The strings are prefixed with their length, so a string inside of a structure can't imitate the end of the string
+     * and the start of the next element. The digits of a fractional float were rejected as its key, the number of
+     * digits depends on the configuration of PHP.
+     */
+    private static function getItemKey(mixed $value): ?string
+    {
+        if (is_string($value)) {
+            return 's' . strlen($value) . ':' . $value;
+        }
+
+        if (is_int($value)) {
+            return "i$value;";
+        }
+
+        if (is_float($value)) {
+            if (is_nan($value) || abs($value) >= 2 ** 53) {
+                return null;
+            }
+
+            return floor($value) === $value ? 'i' . (int) $value . ';' : 'f' . pack('E', $value);
+        }
+
+        if ($value instanceof JSONModelInterface) {
+            $value = $value->meta()->rawInput();
+        }
+
+        if (is_array($value)) {
+            // The order of the keys of an object doesn't matter. The keys 0..n become a list, whose keys are not sorted
+            // as strings: "10" is sorted before "2". Sorting mixed keys by their type isn't a total order.
+            if (!array_is_list($value)) {
+                ksort($value);
+
+                if (!array_is_list($value)) {
+                    ksort($value, SORT_STRING);
+                }
+            }
+
+            $structureKey = 'a' . count($value) . ':';
+
+            foreach ($value as $key => $item) {
+                $itemKey = self::getItemKey($item);
+
+                if ($itemKey === null) {
+                    return null;
+                }
+
+                $structureKey .= strlen((string) $key) . ':' . $key . $itemKey;
+            }
+
+            return $structureKey;
+        }
+
+        return match ($value) {
+            null => 'n',
+            true => 't',
+            false => 'b',
+            default => null,
+        };
     }
 }

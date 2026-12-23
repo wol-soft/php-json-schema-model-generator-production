@@ -9,6 +9,7 @@ use PHPModelGenerator\Interfaces\JSONModelInterface;
 use PHPModelGenerator\Utils\JsonValue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 class JsonValueTest extends TestCase
 {
@@ -167,6 +168,103 @@ class JsonValueTest extends TestCase
         $this->assertSame('a', JsonValue::normalize('a'));
         $this->assertNull(JsonValue::normalize(null));
         $this->assertSame([], JsonValue::normalize([]));
+    }
+
+    #[DataProvider('duplicatesDataProvider')]
+    public function testHasDuplicates(array $values, bool $expected): void
+    {
+        $this->assertSame($expected, JsonValue::hasDuplicates($values));
+        $this->assertSame($expected, JsonValue::hasDuplicates(array_reverse($values)));
+    }
+
+    /**
+     * @return array<string, array{0: array, 1: bool}>
+     */
+    public static function duplicatesDataProvider(): array
+    {
+        $object = new stdClass();
+
+        return [
+            'empty list' => [[], false],
+            'single value' => [['a'], false],
+            'different strings' => [['a', 'b', ''], false],
+            'equal strings' => [['a', 'b', 'a'], true],
+            'equal integers' => [[1, 2, 1], true],
+            'integer and float with the same value' => [[1, 1.0], true],
+            'zero and negative zero' => [[0.0, -0.0], true],
+            'equal fractional floats' => [[1.5, 2, 1.5], true],
+            'fractional floats which differ in the last digit' => [[0.1 + 0.2, 0.3], false],
+            'equal nulls' => [[null, null], true],
+            'equal booleans' => [[false, true, false], true],
+            'scalars which only are equal in a loose comparison' => [
+                [1, '1', true, 0, '0', false, null, '', []],
+                false,
+            ],
+            'strings which look like the key of another value' => [['i1;', 1, 'n', null, 't', true, 'a0:', []], false],
+
+            // from 2^53 on a float equals several integers which differ from each other
+            'big integers' => [[9007199254740992, 9007199254740993], false],
+            'big integer and float' => [[9007199254740993, 9007199254740992.0], true],
+            'equal big floats' => [[1.0E+300, 1, 1.0E+300], true],
+            'different big floats' => [[1.0E+300, -1.0E+300], false],
+            'big float next to equal strings' => [['a', 'a', 1.0E+300], true],
+            'big float inside of a structure' => [[['a' => 1.0E+300], ['a' => 1.0E+300]], true],
+            'not a number' => [[NAN, NAN], false],
+
+            'equal lists' => [[[1, 2], [1.0, 2]], true],
+            'lists in a different order' => [[[1, 2], [2, 1]], false],
+            'objects with a different key order' => [[['a' => 1, 'b' => 2], ['b' => 2, 'a' => 1]], true],
+            'nested objects with a different key order' => [
+                [['x' => ['a' => 1, 'b' => 2]], ['x' => ['b' => 2, 'a' => 1]]],
+                true,
+            ],
+            'objects with numeric keys in a different order' => [
+                [['10' => 'a', '9' => 'b'], ['9' => 'b', '10' => 'a']],
+                true,
+            ],
+            'list and structure with the same keys in a different order' => [
+                [range('a', 'l'), array_reverse(range('a', 'l'), true)],
+                true,
+            ],
+            'objects with different keys' => [[['a' => 1], ['b' => 1]], false],
+            'strings which imitate the structure of a list' => [[['a', 'b'], ['as1:b']], false],
+            'equal empty structures' => [[[], []], true],
+
+            'the same object' => [[$object, $object], true],
+            'different objects' => [[new stdClass(), new stdClass()], false],
+        ];
+    }
+
+    public function testHasDuplicatesComparesModelsByTheirData(): void
+    {
+        $model = $this->createModel(['name' => 'Hans']);
+
+        $this->assertTrue(JsonValue::hasDuplicates([$model, $this->createModel(['name' => 'Hans'])]));
+        $this->assertTrue(JsonValue::hasDuplicates([$model, ['name' => 'Hans']]));
+        $this->assertTrue(JsonValue::hasDuplicates([['owner' => $model], ['owner' => ['name' => 'Hans']]]));
+        $this->assertFalse(JsonValue::hasDuplicates([$model, $this->createModel(['name' => 'Eva'])]));
+    }
+
+    /**
+     * The keys of the values must decide like the comparison of the values with each other, for every mix of types.
+     */
+    public function testHasDuplicatesDecidesLikeTheComparisonOfThePair(): void
+    {
+        $values = [
+            0, 1, 2, -1, 0.0, 1.0, 1.5, 9007199254740992, 9007199254740993, 9007199254740992.0, true, false, null,
+            '', '0', '1', 'a', [], [0], [0.0], [1], ['0'], [false], [null], [[]], ['a' => 1], ['a' => 1.0],
+            ['a' => 1, 'b' => 2], ['b' => 2, 'a' => 1.0], ['a' => 9007199254740992.0], ['a' => 9007199254740993],
+        ];
+
+        foreach ($values as $leftIndex => $left) {
+            foreach ($values as $rightIndex => $right) {
+                $this->assertSame(
+                    JsonValue::equals([$left], [$right]),
+                    JsonValue::hasDuplicates([$left, $right]),
+                    "values #$leftIndex and #$rightIndex",
+                );
+            }
+        }
     }
 
     private function createModel(array $data): JSONModelInterface
