@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PHPModelGenerator\Format;
 
+use function preg_replace_callback;
+use function rawurlencode;
+
 class IriReferenceFormatValidator implements FormatValidatorInterface
 {
     public static function validate(string $input): bool

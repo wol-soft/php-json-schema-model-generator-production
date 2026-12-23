@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PHPModelGenerator\Format;
 
+use function preg_match;
+
 /**
  * Class FormatFromRegEx
  *

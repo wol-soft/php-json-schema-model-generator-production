@@ -4,6 +4,16 @@ declare(strict_types=1);
 
 namespace PHPModelGenerator\Traits;
 
+use function array_diff;
+use function array_fill;
+use function array_key_exists;
+use function array_keys;
+use function array_values;
+use function count;
+use function is_object;
+use function min;
+use function preg_match;
+
 trait CompositionEvaluationTrait
 {
     /**

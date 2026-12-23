@@ -6,6 +6,8 @@ namespace PHPModelGenerator\Filter;
 
 use InvalidArgumentException;
 
+use function sprintf;
+
 abstract class AbstractMediaStringFilter
 {
     /**

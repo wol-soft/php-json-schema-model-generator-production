@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PHPModelGenerator\Format;
 
+use function filter_var;
+use function parse_url;
+
 class UriFormatValidator implements FormatValidatorInterface
 {
     public static function validate(string $input): bool
