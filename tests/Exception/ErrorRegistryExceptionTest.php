@@ -101,4 +101,13 @@ class ErrorRegistryExceptionTest extends TestCase
             $errorRegistry->getMessage(),
         );
     }
+
+    public function testTheErrorsReplaceTheMessageOfACustomRegistry(): void
+    {
+        $errorRegistry = new class ('Invalid data') extends ErrorRegistryException {
+        };
+        $errorRegistry->addError(new MaximumException(10, 'test', '/properties/test', 2));
+
+        $this->assertSame("Value for 'test' must not be larger than 2", $errorRegistry->getMessage());
+    }
 }
