@@ -263,8 +263,39 @@ class JsonValueTest extends TestCase
                     JsonValue::hasDuplicates([$left, $right]),
                     "values #$leftIndex and #$rightIndex",
                 );
+                // a value without an exact key switches to the comparison of the values with the same group key
+                $this->assertSame(
+                    JsonValue::equals([$left], [$right]),
+                    JsonValue::hasDuplicates([$left, 1.0E+300, $right]),
+                    "values #$leftIndex and #$rightIndex next to a huge number",
+                );
             }
         }
+    }
+
+    /**
+     * Comparing each value with each other takes about a minute for this number of values. The limit leaves a wide
+     * margin, the values are compared in some milliseconds.
+     */
+    #[DataProvider('longListDataProvider')]
+    public function testHasDuplicatesOfALongListIsNotQuadratic(array $values): void
+    {
+        $start = microtime(true);
+
+        $this->assertFalse(JsonValue::hasDuplicates($values));
+        $this->assertLessThan(5, microtime(true) - $start);
+    }
+
+    /**
+     * @return array<string, array{0: array}>
+     */
+    public static function longListDataProvider(): array
+    {
+        return [
+            'exact keys' => [range(1, 25000)],
+            'a single huge number' => [[...range(1, 25000), 1.0E+300]],
+            'a huge number inside of a structure' => [[...array_chunk(range(1, 25000), 1), [1.0E+300]]],
+        ];
     }
 
     private function createModel(array $data): JSONModelInterface

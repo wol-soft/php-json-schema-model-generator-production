@@ -16,9 +16,11 @@ use function is_array;
 use function is_float;
 use function is_int;
 use function is_nan;
+use function is_object;
 use function is_string;
 use function ksort;
 use function pack;
+use function spl_object_id;
 use function strlen;
 
 /**
@@ -79,7 +81,11 @@ final class JsonValue
      *
      * Each value is identified by a key, so the list is iterated once. Comparing every value with all previous values
      * was rejected: the number of comparisons grows quadratically, a provided array of some thousand items blocked the
-     * process for seconds. The values are only compared with each other if one of them has no key.
+     * process for seconds.
+     *
+     * A list with a value which has no exact key is grouped by a key which equal values share, but different values may
+     * share as well: only the values of a group are compared with each other. Comparing all values of such a list with
+     * each other was rejected, a single huge number in the provided array made the check quadratic again.
      */
     public static function hasDuplicates(array $values): bool
     {
@@ -141,15 +147,17 @@ final class JsonValue
 
     private static function hasEqualPair(array $values): bool
     {
-        $seenValues = [];
+        $groups = [];
 
         foreach ($values as $value) {
+            $groupKey = self::getItemKey($value, false);
+
             // wrapped to compare the value as an element of a structure
-            if (self::contains($seenValues, [$value])) {
+            if (self::contains($groups[$groupKey] ?? [], [$value])) {
                 return true;
             }
 
-            $seenValues[] = [$value];
+            $groups[$groupKey][] = [$value];
         }
 
         return false;
@@ -159,17 +167,24 @@ final class JsonValue
      * A key which two values share exactly if they are equal as elements of a structure, null if there is no such key.
      *
      * An integral float shares the key of the integer. From 2^53 on a float can't represent every integer, a float
-     * equals several integers which differ from each other: no key can express that. NAN and an object which is no
-     * model (the result of a filter) have no key either.
+     * equals several integers which differ from each other: no key can express that. NAN has no key either, it doesn't
+     * equal itself.
      *
      * The strings are prefixed with their length, so a string inside of a structure can't imitate the end of the string
      * and the start of the next element. The digits of a fractional float were rejected as its key, the number of
      * digits depends on the configuration of PHP.
+     *
+     * @param bool $exact If set to false each value has a key, which different values may share: a huge integer shares
+     *                    the key of the float it is compared as
      */
-    private static function getItemKey(mixed $value): ?string
+    private static function getItemKey(mixed $value, bool $exact = true): ?string
     {
         if (is_string($value)) {
             return 's' . strlen($value) . ':' . $value;
+        }
+
+        if (!$exact && is_int($value) && abs($value) >= 2 ** 53) {
+            $value = (float) $value;
         }
 
         if (is_int($value)) {
@@ -178,7 +193,7 @@ final class JsonValue
 
         if (is_float($value)) {
             if (is_nan($value) || abs($value) >= 2 ** 53) {
-                return null;
+                return $exact ? null : 'h' . pack('E', $value);
             }
 
             return floor($value) === $value ? 'i' . (int) $value . ';' : 'f' . pack('E', $value);
@@ -202,7 +217,7 @@ final class JsonValue
             $structureKey = 'a' . count($value) . ':';
 
             foreach ($value as $key => $item) {
-                $itemKey = self::getItemKey($item);
+                $itemKey = self::getItemKey($item, $exact);
 
                 if ($itemKey === null) {
                     return null;
@@ -218,7 +233,8 @@ final class JsonValue
             null => 'n',
             true => 't',
             false => 'b',
-            default => null,
+            // the result of a filter only equals itself
+            default => is_object($value) ? 'o' . spl_object_id($value) . ';' : 'u',
         };
     }
 }
